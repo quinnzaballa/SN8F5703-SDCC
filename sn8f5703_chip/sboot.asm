@@ -1,7 +1,7 @@
 ; This file will insert a manual boot up sequence.
 ; funtions:
 ;   Zero out the IRAM, and set SP then jmp to user code.
-;   UserCode is v_main(void), dont omit main(void) as its a sdcc linker ping that this file is the main.c not aux c code.
+;   UserCode main is v_main(void), skip main(void) as its a sdcc linker ping that sdcc will insert its start code, which WE dont want!
 
     .GLOBL  _v_main
     .GLOBL  _boot
@@ -13,6 +13,7 @@
     .AREA   SBOOT   (ABS,CODE)
     .ORG    0x0094
     ; Initialize the Clock first as documentation recommends
+    ; Check the documentation about this to learn more about it.
     _boot:
     mov     0x8E,#0x70
     mov     0xE5,#0x5
