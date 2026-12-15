@@ -4,28 +4,34 @@
 ;   UserCode main is v_main(void), skip main(void) as its a sdcc linker ping that sdcc will insert its start code, which WE dont want!
 
     .GLOBL  _v_main
-    .GLOBL  _boot
+    .GLOBL  _BOOT
 
     .AREA   RESET   (ABS,CODE)
     .ORG    0x0000
-    ljmp    _boot
+    LJMP    _BOOT
 
     .AREA   SBOOT   (ABS,CODE)
     .ORG    0x0094
     ; Initialize the Clock first as documentation recommends
     ; Check the documentation about this to learn more about it.
-    _boot:
-    mov     0x8E,#0x70
-    mov     0xE5,#0x5
-    mov     0xE6,#0x69
-    mov     0x8E,#0
+    _BOOT:
+    MOV     0x8E,#0x70
+    MOV     0xE5,#0x5
+    MOV     0xE6,#0x69
+    MOV     0x8E,#0
     ; Zero out the IRAM first
-    mov     R0,#0xFF
-    clr     A
-    _bootLp:
-    mov     @R0,A
-    DJNZ    R0,_bootLp
-    mov     R0,A
-    mov     SP,#128 ;; Change this if you want. its placed in the same region where the SFR is.
+    MOV     R0,#0xFF
+    CLR     A
+    _BOOTLP:
+    MOV     @R0,A
+    DJNZ    R0,_BOOTLP
+    MOV     R0,A
+    MOV     SP,#128 ;; Change this if you want. its placed in the same region where the SFR is.
     ;; _v_main starts here.
-    ajmp    _v_main ; a51-disable-line AM003
+    ACALL   _v_main ; a51-disable-line AM003
+    _WRAPPER:
+    ; Initiate a reset if it ever did. spam it.
+    MOV     0xF7,#1
+    MOV     0xF7,#1
+    SJMP    _WRAPPER ; stop the v_main from trying to sneak out. without this, it might jump to different places, and might kill a component if it goes rogue. last line of defense
+    

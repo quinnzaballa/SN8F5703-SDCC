@@ -9,6 +9,9 @@ XRAM_SIZE   := 256
 XRAM_LOC    := 0
 PORT        := COM4
 
+#Default (0x00B4)
+CODE_LOC	:= 0x00B4
+
 CC          := sdcc
 AS          := sdas8051
 MAKEBIN     := makebin
@@ -42,7 +45,7 @@ LDFLAGS     := -mmcs51 --model-small --opt-code-size \
                --xram-size $(XRAM_SIZE) --xram-loc $(XRAM_LOC) \
                --iram-size $(IRAM_SIZE) \
                --out-fmt-ihx \
-			   --code-loc 0x0B0
+			   --code-loc $(CODE_LOC)
 
 .PHONY: help all clean flashdtr flash size listing clreb clrebf clrebfdtr
 
