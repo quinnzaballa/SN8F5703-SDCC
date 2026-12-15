@@ -4,7 +4,7 @@
             "name": "SDCC",
             "includePath": [
                 "${workspaceFolder}/**",
-                // "${workspaceFolder}/src/lib/",
+                "${workspaceFolder}/sn8f5703_lib/",
                 "C:/Program Files/SDCC/include",
                 "C:/Program Files/SDCC/include/mcs51"
             ],

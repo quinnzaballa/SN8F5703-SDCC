@@ -3,15 +3,15 @@
 ;   Zero out the IRAM, and set SP then jmp to user code.
 ;   UserCode is v_main(void), dont omit main(void) as its a sdcc linker ping that this file is the main.c not aux c code.
 
-    .globl  _v_main
-    .globl  _boot
+    .GLOBL  _v_main
+    .GLOBL  _boot
 
-    .area   RESET   (ABS,CODE)
-    .org    0x0000
+    .AREA   RESET   (ABS,CODE)
+    .ORG    0x0000
     ljmp    _boot
 
-    .area   SBOOT   (ABS,CODE)
-    .org    0x0094
+    .AREA   SBOOT   (ABS,CODE)
+    .ORG    0x0094
     ; Initialize the Clock first as documentation recommends
     _boot:
     mov     0x8E,#0x70

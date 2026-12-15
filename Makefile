@@ -1,10 +1,9 @@
 BIN         := sn8f5703_fw
 BUILD_DIR   := ./build
-SRC_DIRS    := ./src
+SRC_DIRS    := ./src ./sn8f5703_chip ./sn8f5703_lib
 MAKEFLAGS 	+= --no-print-directory
 
-# 8192 bytes total flash minus 10 bytes reserved for Code Options at 0x1FF6-0x1FFF
-FLASH_SIZE  := 8182
+FLASH_SIZE  := 8192
 IRAM_SIZE   := 256
 XRAM_SIZE   := 256
 XRAM_LOC    := 0
@@ -27,7 +26,7 @@ DEPS        := $(C_OBJS:.rel=.d)
 # Listing outputs: generated assembly (compiler output) per C file
 C_GENASM    := $(patsubst %.c,$(BUILD_DIR)/%.c.gen.asm,$(C_SRCS))
 
-INC_DIRS    := $(SRC_DIRS) ./src/sn8f5703_lib/
+INC_DIRS    := $(SRC_DIRS)
 INC_FLAGS   := $(addprefix -I,$(INC_DIRS))
 # Common compile flags (no -c / -S here so they can be reused)
 CFLAGS_BASE := $(INC_FLAGS) -mmcs51 --model-small --opt-code-size --no-xinit-opt --std-sdcc11 --Werror
@@ -45,9 +44,35 @@ LDFLAGS     := -mmcs51 --model-small --opt-code-size \
                --out-fmt-ihx \
 			   --code-loc 0x0B0
 
-.PHONY: all clean flashdtr flash size listing clreb clrebf
+.PHONY: help all clean flashdtr flash size listing clreb clrebf clrebfdtr
 
-all: $(BUILD_DIR)/$(BIN).hex $(BUILD_DIR)/$(BIN).bin size
+help:
+	@echo
+	@echo "SN8F5703-SDCC V1.0"
+	@echo
+	@echo " Options:"
+	@echo
+	@echo "  build		-	Build Intel HEX Image"
+	@echo "  size		-	Show Build Size | IROM, IRAM, XRAM"
+	@echo "  flash		-	SN8Flash Default"
+	@echo "  flashdtr	-	SN8Flash DTR reset"
+	@echo "  clean		-	Deletes Build folder"
+	@echo "  clreb		-	Clean & Rebuild"
+	@echo "  clrebf	-	Clean & Rebuild | SN8Flash Default"
+	@echo "  clrebfdtr	-	Clean & Rebuild | SN8Flash DTR reset"
+	@echo 
+	@echo " Make Override Vars:"
+	@echo 
+	@echo "  FLASH_SIZE  	-   	IROM Size, check documentation. (DO NOT CHANGE AS OF NOW)"
+	@echo "  IRAM_SIZE  	-   	IRAM Size, check documentation. (DO NOT CHANGE AS OF NOW)"
+	@echo "  XRAM_SIZE  	-   	XRAM Size, check documentation. (DO NOT CHANGE AS OF NOW)"
+	@echo "  PORT  	-   	COM PORT (DEFAULT: COM4);"
+	@echo "		    	* Change this before flashing, otherwise if its COM4, leave it as is..."
+	@echo "		    	* You could also modify the Makefile, find PORT and change the COM4 to something else."
+	@echo
+	@echo "  Sample Usage: make flash PORT=COM7"
+
+build: $(BUILD_DIR)/$(BIN).hex $(BUILD_DIR)/$(BIN).bin size
 
 $(BUILD_DIR)/$(BIN).hex: $(OBJS) Makefile
 	@mkdir -p $(dir $@)
@@ -84,17 +109,17 @@ size: $(BUILD_DIR)/$(BIN).hex
 	@if [ -f "$(BUILD_DIR)/$(BIN).mem" ]; then \
 		$(AWK) '$$1 == "ROM/EPROM/FLASH" { printf "FLASH: %s / %s bytes\n", $$4, "$(FLASH_SIZE)" }' $(BUILD_DIR)/$(BIN).mem; \
 		$(AWK) '/largest spare internal RAM/ { for (i = 1; i <= NF; i++) if ($$i == "with") spare = $$(i+1); printf "IRAM:  %d / %d bytes\n", $(IRAM_SIZE) - spare, $(IRAM_SIZE) }' $(BUILD_DIR)/$(BIN).mem; \
-		$(AWK) '$$1 == "EXTERNAL" && $$2 == "RAM" { printf "XRAM:  %s / %s bytes\n", $$5, "$(XRAM_SIZE)" }' $(BUILD_DIR)/$(BIN).mem; \
+		$(AWK) '$$1 == "EXTERNAL" && $$2 == "RAM" { printf "XRAM:  %s / %s bytes\n", ($$5 == "" ? 0 : $$5), "$(XRAM_SIZE)" }' $(BUILD_DIR)/$(BIN).mem; \
 	fi
 	@echo "------------------"
 
-flashdtr: all
+flashdtr: build
 ifndef PORT
 	$(error Variable PORT is not provided. Please use "make flash PORT=COMx")
 endif
 	$(FLASH) --port $(PORT) -r dtr --connect-delay 1500 write --file $(BUILD_DIR)/$(BIN).hex
 
-flash: all
+flash: build
 ifndef PORT
 	$(error Variable PORT is not provided. Please use "make flash PORT=COMx")
 endif
@@ -104,11 +129,12 @@ clean:
 	@rm -rf $(BUILD_DIR)
 
 clreb:
-	@$(MAKE) clean && $(MAKE) all
+	@$(MAKE) clean && $(MAKE) build
 
 clrebfdtr:
 	@$(MAKE) clean && $(MAKE) flashdtr
 
 clrebf:
 	@$(MAKE) clean && $(MAKE) flash
+
 -include $(DEPS)

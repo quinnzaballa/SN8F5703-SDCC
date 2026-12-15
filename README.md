@@ -24,6 +24,7 @@ SN8F5703 already has all the peripherals you need, but in my specific chip, ther
 - Run `make` to build firmware
 - Run `make flash PORT=<SERIAL_PORT>` to flash the MCU using SN8Flash
 - Run `make clean` to clean build directory
+- Run `make help` or `make` to show make options
 
 This project comes with sample VS Code settings in `.vscode` directory, review them and adapt to your liking.
 

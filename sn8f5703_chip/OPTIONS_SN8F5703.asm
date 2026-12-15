@@ -35,7 +35,7 @@ ROM_SIZE        .EQU    0x2000
     WATCHCLK_SET    .EQU    0xC0        ; {0x1FFC}
 
 
-    .AREA CSEG (ABS, CODE)
+    .AREA   CSEG (ABS, CODE)
     .ORG    0x1FF6
     .DB     0xFF
     .DB     0xFF
