@@ -1,0 +1,114 @@
+BIN         := sn8f5703_fw
+BUILD_DIR   := ./build
+SRC_DIRS    := ./src
+MAKEFLAGS 	+= --no-print-directory
+
+# 8192 bytes total flash minus 10 bytes reserved for Code Options at 0x1FF6-0x1FFF
+FLASH_SIZE  := 8182
+IRAM_SIZE   := 256
+XRAM_SIZE   := 256
+XRAM_LOC    := 0
+PORT        := COM4
+
+CC          := sdcc
+AS          := sdas8051
+MAKEBIN     := makebin
+FLASH       := sn8flash
+AWK         := $(or $(shell command -v awk 2>/dev/null),$(shell command -v busybox 2>/dev/null) awk)
+
+C_SRCS      := $(shell find $(SRC_DIRS) -type f -name "*.c" 2>/dev/null)
+ASM_SRCS    := $(shell find $(SRC_DIRS) -type f -name "*.asm" 2>/dev/null)
+
+C_OBJS      := $(patsubst %.c,$(BUILD_DIR)/%.c.rel,$(C_SRCS))
+ASM_OBJS    := $(patsubst %.asm,$(BUILD_DIR)/%.asm.rel,$(ASM_SRCS))
+OBJS        := $(C_OBJS) $(ASM_OBJS)
+DEPS        := $(C_OBJS:.rel=.d)
+
+# Listing outputs: generated assembly (compiler output) per C file
+C_GENASM    := $(patsubst %.c,$(BUILD_DIR)/%.c.gen.asm,$(C_SRCS))
+
+INC_DIRS    := $(SRC_DIRS) ./src/sn8f5703_lib/
+INC_FLAGS   := $(addprefix -I,$(INC_DIRS))
+# Common compile flags (no -c / -S here so they can be reused)
+CFLAGS_BASE := $(INC_FLAGS) -mmcs51 --model-small --opt-code-size --no-xinit-opt --std-sdcc11 --Werror
+
+# Compile-only flags for C translation units
+# --fverbose-asm adds C source comments to the generated assembly
+CFLAGS      := $(CFLAGS_BASE) --fverbose-asm -MMD
+ASFLAGS     := -los $(INC_FLAGS)
+
+# Linker / target flags passed when producing the Intel HEX image
+LDFLAGS     := -mmcs51 --model-small --opt-code-size \
+               --code-size $(FLASH_SIZE) \
+               --xram-size $(XRAM_SIZE) --xram-loc $(XRAM_LOC) \
+               --iram-size $(IRAM_SIZE) \
+               --out-fmt-ihx \
+			   --code-loc 0x0B0
+
+.PHONY: all clean flashdtr flash size listing clreb clrebf
+
+all: $(BUILD_DIR)/$(BIN).hex $(BUILD_DIR)/$(BIN).bin size
+
+$(BUILD_DIR)/$(BIN).hex: $(OBJS) Makefile
+	@mkdir -p $(dir $@)
+	@$(CC) $(LDFLAGS) $(EXTRA_LDFLAGS) $(OBJS) -o $@
+
+# Produce a padded 8192-byte raw image only when explicitly requested
+$(BUILD_DIR)/$(BIN).bin: $(BUILD_DIR)/$(BIN).hex
+	@$(MAKEBIN) -s 8192 $< $@
+
+$(BUILD_DIR)/%.c.rel: %.c Makefile
+	@mkdir -p $(dir $@)
+	@$(CC) $(CFLAGS) $(EXTRA_FLAGS) -c $< -o $@
+	@# sdcc leaves .asm/.lst/.rst/.sym next to the .rel; copy the .lst and
+	@# .asm to clearly named files so they are easy to find
+	@if [ -f "$(BUILD_DIR)/$*.c.lst" ]; then cp "$(BUILD_DIR)/$*.c.lst" "$(BUILD_DIR)/$*.lst"; fi
+	@if [ -f "$(BUILD_DIR)/$*.c.asm" ]; then cp "$(BUILD_DIR)/$*.c.asm" "$(BUILD_DIR)/$*.s.asm"; fi
+
+$(BUILD_DIR)/%.asm.rel: %.asm Makefile
+	@mkdir -p $(dir $@)
+	@$(AS) $(ASFLAGS) -o $@ $<
+
+# Standalone compiler assembly output (-S), independent of the normal build.
+# Usage: make listing    -> build/src/<file>.c.gen.asm for every C file
+$(BUILD_DIR)/%.c.gen.asm: %.c Makefile
+	@mkdir -p $(dir $@)
+	@$(CC) $(CFLAGS_BASE) --fverbose-asm $(EXTRA_FLAGS) -S $< -o $@
+
+listing: $(C_GENASM)
+	@echo "Assembly listings written under $(BUILD_DIR)/"
+	@echo "Assembler listings (.lst/.rst) are next to each .c.rel after 'make'."
+
+size: $(BUILD_DIR)/$(BIN).hex
+	@echo "------------------"
+	@if [ -f "$(BUILD_DIR)/$(BIN).mem" ]; then \
+		$(AWK) '$$1 == "ROM/EPROM/FLASH" { printf "FLASH: %s / %s bytes\n", $$4, "$(FLASH_SIZE)" }' $(BUILD_DIR)/$(BIN).mem; \
+		$(AWK) '/largest spare internal RAM/ { for (i = 1; i <= NF; i++) if ($$i == "with") spare = $$(i+1); printf "IRAM:  %d / %d bytes\n", $(IRAM_SIZE) - spare, $(IRAM_SIZE) }' $(BUILD_DIR)/$(BIN).mem; \
+		$(AWK) '$$1 == "EXTERNAL" && $$2 == "RAM" { printf "XRAM:  %s / %s bytes\n", $$5, "$(XRAM_SIZE)" }' $(BUILD_DIR)/$(BIN).mem; \
+	fi
+	@echo "------------------"
+
+flashdtr: all
+ifndef PORT
+	$(error Variable PORT is not provided. Please use "make flash PORT=COMx")
+endif
+	$(FLASH) --port $(PORT) -r dtr --connect-delay 1500 write --file $(BUILD_DIR)/$(BIN).hex
+
+flash: all
+ifndef PORT
+	$(error Variable PORT is not provided. Please use "make flash PORT=COMx")
+endif
+	$(FLASH) --port $(PORT) --connect-delay 1500 write --file $(BUILD_DIR)/$(BIN).hex
+
+clean:
+	@rm -rf $(BUILD_DIR)
+
+clreb:
+	@$(MAKE) clean && $(MAKE) all
+
+clrebfdtr:
+	@$(MAKE) clean && $(MAKE) flashdtr
+
+clrebf:
+	@$(MAKE) clean && $(MAKE) flash
+-include $(DEPS)

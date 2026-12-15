@@ -1,0 +1,30 @@
+; This file will insert a manual boot up sequence.
+; funtions:
+;   Zero out the IRAM, and set SP then jmp to user code.
+;   UserCode is v_main(void), dont omit main(void) as its a sdcc linker ping that this file is the main.c not aux c code.
+
+    .globl  _v_main
+    .globl  _boot
+
+    .area   RESET   (ABS,CODE)
+    .org    0x0000
+    ljmp    _boot
+
+    .area   SBOOT   (ABS,CODE)
+    .org    0x0094
+    ; Initialize the Clock first as documentation recommends
+    _boot:
+    mov     0x8E,#0x70
+    mov     0xE5,#0x5
+    mov     0xE6,#0x69
+    mov     0x8E,#0
+    ; Zero out the IRAM first
+    mov     R0,#0xFF
+    clr     A
+    _bootLp:
+    mov     @R0,A
+    DJNZ    R0,_bootLp
+    mov     R0,A
+    mov     SP,#128 ;; Change this if you want. its placed in the same region where the SFR is.
+    ;; _v_main starts here.
+    ajmp    _v_main ; a51-disable-line AM003
