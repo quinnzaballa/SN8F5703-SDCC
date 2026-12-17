@@ -4,13 +4,17 @@
             "name": "SDCC",
             "includePath": [
                 "${workspaceFolder}/**",
-                "${workspaceFolder}/sn8f5703_lib/",
+                "${workspaceFolder}/sn8f5703_chip/",
                 "C:/Program Files/SDCC/include",
                 "C:/Program Files/SDCC/include/mcs51"
             ],
             "defines": [
                 "__SDCC",
                 "__SDCC_mcs51",
+                "__naked=",
+                "__asm=",
+                "__endasm=",
+                // "__asm=",
                 "SDCC",
                 "VSCODE",
                 // Dummy defines to keep IntelliSense happy

@@ -3,11 +3,37 @@ BUILD_DIR   := ./build
 SRC_DIRS    := ./src ./sn8f5703_chip ./sn8f5703_lib
 MAKEFLAGS 	+= --no-print-directory
 
-FLASH_SIZE  := 8192
-IRAM_SIZE   := 256
-XRAM_SIZE   := 256
-XRAM_LOC    := 0
-PORT        := COM4
+-include chipcfg.mfg
+
+# PROG SETTINGS
+
+FLASH_SIZE  	?= 	8192
+IRAM_SIZE   	?= 	256
+XRAM_SIZE   	?= 	256
+XRAM_LOC    	?= 	0
+PORT        	?= 	COM4
+
+# FREQ/STACK SETTINGS
+
+FLASH_DIV	    ?=	0x00u
+CPU_DIV		    ?=	0x05u
+STACK_LOC	    ?=	128
+CFLAGS			+=	-DCKON_DIV=$(FLASH_DIV) -DFCPU_DIV=$(CPU_DIV) -DSTCK_LOC=$(STACK_LOC)
+
+# CHIP SETTINGS
+
+WATCHCLK	   	?= 	0xC0
+RESETPIN	   	?= 	0x30
+NOISEFILT   	?= 	0x01
+WATCHDOG   		?= 	0xA0
+CLOCKSRC   		?= 	0x0E
+SECURITY   		?= 	0x01
+CFLAGS			+=	-DWATCHCLK_SET=$(WATCHCLK) \
+					-DRESETPIN_SET=$(RESETPIN) \
+					-DNOISEFILT_SET=$(NOISEFILT) \
+					-DWATCHDOG_SET=$(WATCHDOG) \
+					-DCLOCKSRC_SET=$(CLOCKSRC) \
+					-DSECURITY_SET=$(SECURITY)
 
 #Default (0x00B4)
 CODE_LOC	:= 0x00B4
@@ -36,7 +62,7 @@ CFLAGS_BASE := $(INC_FLAGS) -mmcs51 --model-small --opt-code-size --no-xinit-opt
 
 # Compile-only flags for C translation units
 # --fverbose-asm adds C source comments to the generated assembly
-CFLAGS      := $(CFLAGS_BASE) --fverbose-asm -MMD
+CFLAGS      += $(CFLAGS_BASE) --fverbose-asm -MMD
 ASFLAGS     := -los $(INC_FLAGS)
 
 # Linker / target flags passed when producing the Intel HEX image
@@ -45,7 +71,9 @@ LDFLAGS     := -mmcs51 --model-small --opt-code-size \
                --xram-size $(XRAM_SIZE) --xram-loc $(XRAM_LOC) \
                --iram-size $(IRAM_SIZE) \
                --out-fmt-ihx \
-			   --code-loc $(CODE_LOC)
+			   --code-loc $(CODE_LOC) \
+			   -Wl-bBOOTCONF=0x94 \
+			   -Wl-bCONFSEG=0x1FF6
 
 .PHONY: help all clean flashdtr flash size listing clreb clrebf clrebfdtr
 
@@ -72,9 +100,11 @@ help:
 	@echo "  PORT  	-   	COM PORT (DEFAULT: COM4);"
 	@echo "		    	* Change this before flashing, otherwise if its COM4, leave it as is..."
 	@echo "		    	* You could also modify the Makefile, find PORT and change the COM4 to something else."
+	@echo "  FLASH_DIV	- 	Flash Divider Setting, check documentation. (DEFAULT = 0x00u)"
+	@echo "  CPU_DIV	- 	fCPU Divider Setting, check documentation. (DEFAULT = 0x05u)"
+	@echo "  STACK_LOC	- 	Stack Location Setting. (DEFAULT = 128)"
 	@echo
 	@echo "  Sample Usage: make flash PORT=COM7"
-
 build: $(BUILD_DIR)/$(BIN).hex $(BUILD_DIR)/$(BIN).bin size
 
 $(BUILD_DIR)/$(BIN).hex: $(OBJS) Makefile
